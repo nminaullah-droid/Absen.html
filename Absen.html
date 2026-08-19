@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRESENSI PERSONIL</title>
+<style>
+*{box-sizing:border-box;font-family:'Segoe UI',Arial;margin:0}
+body{background:#f0f2f5;display:flex;justify-content:center;align-items:center;min-height:100vh;padding:15px}
+.card{background:white; border-radius:15px; padding:25px; width:100%; max-width:400px; box-shadow:0 4px 20px rgba(0,0,0,0.1)}
+h1{color:#C00000; text-align:center; font-size:22px; margin-bottom:20px}
+label{font-weight:bold; font-size:14px; display:block; margin-top:15px; color:#333}
+input,select{width:100%; padding:12px; margin-top:5px; border:1px solid #ccc; border-radius:8px; font-size:15px}
+input[readonly]{background:#e9ecef; color:#555}
+.btn{width:100%; padding:14px; border:none; border-radius:8px; font-weight:bold; font-size:16px; margin-top:15px; cursor:pointer; color:white}
+.btn-merah{background:#C00000}.btn-merah:hover{background:#A00000}
+.btn-hijau{background:#28a745}.btn-hijau:hover{background:#218838}
+.btn-abu{background:#6c757d}.btn-abu:hover{background:#5a6268}
+.copyright{text-align:center; margin-top:20px; font-size:12px; color:#777}
+.btn-group{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.link{text-align:center;margin-top:15px;font-size:14px;color:#004AAD;cursor:pointer}
+.hidden{display:none}
+.riwayat-item{padding:10px;border-bottom:1px solid #eee;font-size:13px}
+.badge{padding:3px 8px;border-radius:5px;color:white;font-size:11px}
+.badge.masuk{background:#28a745}.badge.keluar{background:#C00000}
+.header-user{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
+.loading{display:none;text-align:center;color:#C00000;margin-top:10px}
+</style>
+</head>
+<body>
+
+<div class="card" id="halamanLogin">
+  <h1>LOGIN PRESENSI</h1>
+  <label>NOPERS</label><input type="text" id="loginNopers" placeholder="MASUKKAN NOPERS">
+  <label>PASSWORD</label><input type="password" id="loginPass" placeholder="MASUKKAN PASSWORD">
+  <button class="btn btn-merah" onclick="login()">LOGIN</button>
+  <div class="link" onclick="showHalaman('halamanRegistrasi')">Belum punya akun? Daftar disini</div>
+  <div class="copyright">Copyright_Nasrum Minaullah</div>
+</div>
+
+<div class="card hidden" id="halamanRegistrasi">
+  <h1>REGISTRASI AKUN</h1>
+  <label>NOPERS</label><input type="text" id="regNopers" placeholder="MASUKKAN NOPERS">
+  <label>NAMA LENGKAP</label><input type="text" id="regNama" placeholder="MASUKKAN NAMA">
+  <label>DIVISI</label>
+  <select id="regDivisi"><option value="">-- PILIH DIVISI --</option><option value="PRODUKSI">PRODUKSI</option><option value="GUDANG">GUDANG</option><option value="QC">QC</option><option value="MARCHINGBAND">MARCHINGBAND</option></select>
+  <label>BUAT PASSWORD</label><input type="password" id="regPass" placeholder="MIN 4 KARAKTER">
+  <button class="btn btn-hijau" onclick="registrasi()">DAFTAR</button>
+  <div class="loading" id="loadReg">Menyimpan ke Sheet...</div>
+  <div class="link" onclick="showHalaman('halamanLogin')">Sudah punya akun? Login</div>
+</div>
+
+<div class="card hidden" id="halamanAbsen">
+  <div class="header-user"><div><b>Halo,</b><br><span id="userNama"></span></div><button class="btn btn-abu" style="width:auto;padding:8px 12px;font-size:12px" onclick="logout()">Logout</button></div>
+  <label>Tanggal</label><input type="date" id="tanggal" readonly>
+  <label>Waktu</label><input type="time" id="waktu" readonly>
+  <div class="btn-group"><button class="btn btn-hijau" onclick="simpanPresensi('MASUK')">MASUK</button><button class="btn btn-merah" onclick="simpanPresensi('KELUAR')">KELUAR</button></div>
+  <button class="btn btn-abu" onclick="bukaRiwayat()">RIWAYAT SAYA</button>
+  <div class="loading" id="loadPres">Mengirim ke Sheet...</div>
+</div>
+
+<div id="popupRiwayat" class="card hidden" style="position:fixed;max-height:80vh;overflow-y:auto">
+  <h1>RIWAYAT ABSEN</h1><div id="isiRiwayat"></div><button class="btn btn-abu" onclick="tutupRiwayat()">TUTUP</button>
+</div>
+
+<script>
+const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbwTHs50tdWuE773AG2_GLpUMX89PxBevmKnkS1j9QkQHUI0Plja5HKj-nZ-EDb1KTHW/exec";
+let users = JSON.parse(localStorage.getItem('usersPresensi')) || [];
+let userLogin = JSON.parse(localStorage.getItem('userLogin')) || null;
+let presensi = JSON.parse(localStorage.getItem('presensiPersonil')) || [];
+
+if(userLogin){ showHalaman('halamanAbsen'); document.getElementById('userNama').innerText = userLogin.nama + " - " + userLogin.divisi; }
+
+function showHalaman(id){ document.querySelectorAll('.card').forEach(c=>c.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); if(id === 'halamanAbsen') setWaktuSekarang(); }
+
+function setWaktuSekarang(){ let now = new Date(); document.getElementById('tanggal').value = now.toISOString().split('T')[0]; document.getElementById('waktu').value = now.toTimeString().split(' ')[0].substring(0,5); }
+setInterval(setWaktuSekarang, 1000);
+
+function registrasi(){
+  let nopers = document.getElementById('regNopers').value; let nama = document.getElementById('regNama').value; let divisi = document.getElementById('regDivisi').value; let pass = document.getElementById('regPass').value;
+  if(!nopers ||!nama ||!divisi ||!pass){ alert('Lengkapi semua data!'); return; }
+  let data = {tipe:"registrasi", nopers, nama, divisi, pass};
+  document.getElementById('loadReg').style.display = 'block';
+  fetch(URL_APPS_SCRIPT, {method:'POST', body:JSON.stringify(data)})
+.then(res=>res.json()).then(res=>{
+    if(res.status === "nopers ada"){ alert('Nopers sudah terdaftar!'); }
+    else {
+      users.push({nopers, nama, divisi, pass}); localStorage.setItem('usersPresensi', JSON.stringify(users));
+      alert('Registrasi Berhasil & Tersimpan di Sheet!'); showHalaman('halamanLogin');
+    }
+    document.getElementById('loadReg').style.display = 'none';
+  }).catch(()=>{ document.getElementById('loadReg').style.display = 'none'; alert('Gagal konek ke Sheet. Cek internet'); });
+}
+
+function login(){
+  let nopers = document.getElementById('loginNopers').value; let pass = document.getElementById('loginPass').value;
+  let user = users.find(u=>u.nopers === nopers && u.pass === pass);
+  if(!user){ alert('Nopers atau Password salah!'); return; }
+  userLogin = user; localStorage.setItem('userLogin', JSON.stringify(userLogin));
+  document.getElementById('userNama').innerText = user.nama + " - " + user.divisi; showHalaman('halamanAbsen');
+}
+
+function logout(){ userLogin = null; localStorage.removeItem('userLogin'); showHalaman('halamanLogin'); }
+
+function simpanPresensi(jenis){
+  let data = {tipe:"presensi", tanggal: document.getElementById('tanggal').value, waktu: document.getElementById('waktu').value, jenis, nopers: userLogin.nopers, nama: userLogin.nama, divisi: userLogin.divisi};
+  document.getElementById('loadPres').style.display = 'block';
+  fetch(URL_APPS_SCRIPT, {method:'POST', body:JSON.stringify(data)})
+.then(res=>res.json()).then(()=>{
+    presensi.push(data); localStorage.setItem('presensiPersonil', JSON.stringify(presensi));
+    document.getElementById('loadPres').style.display = 'none'; alert(`Presensi ${jenis} Berhasil & Tersimpan di Sheet!`);
+  }).catch(()=>{ document.getElementById('loadPres').style.display = 'none'; alert('Gagal kirim ke Sheet. Data aman di HP'); });
+}
+
+function bukaRiwayat(){
+  let dataSaya = presensi.filter(p=>p.nopers === userLogin.nopers).reverse(); let html = '';
+  if(dataSaya.length === 0) html = 'Belum ada riwayat';
+  dataSaya.forEach(d=>{ html += `<div class="riwayat-item"><b>${d.tanggal}</b> ${d.waktu} <span class="badge ${d.jenis.toLowerCase()}">${d.jenis}</span></div>`; });
+  document.getElementById('isiRiwayat').innerHTML = html; document.getElementById('popupRiwayat').classList.remove('hidden');
+}
+function tutupRiwayat(){ document.getElementById('popupRiwayat').classList.add('hidden'); }
+</script>
+</body>
+</html>
